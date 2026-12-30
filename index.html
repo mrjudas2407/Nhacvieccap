@@ -1,0 +1,1944 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NhắcViệc Pro — Quản lý nhắc việc, thống kê &amp; kết quả thực hiện</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Inter', 'system-ui', 'sans-serif'] },
+          colors: {
+            brand: {
+              50: '#eef2ff',
+              100: '#e0e7ff',
+              200: '#c7d2fe',
+              500: '#6366f1',
+              600: '#4f46e5',
+              700: '#4338ca'
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    body { font-family: 'Inter', system-ui, sans-serif; background-color: #f8fafc; color: #0f172a; }
+    .nav-item.active { background-color: #eef2ff; color: #4338ca; font-weight: 600; }
+    .nav-item.active svg { color: #4f46e5; }
+    .custom-scroll::-webkit-scrollbar { width: 6px; height: 6px; }
+    .custom-scroll::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 9999px; }
+    .toast-enter { animation: slideIn 0.25s ease-out forwards; }
+    @keyframes slideIn {
+      from { opacity: 0; transform: translateY(12px) scale(0.98); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    @media print {
+      .no-print { display: none !important; }
+      body { background: #fff !important; }
+      .print-full { margin: 0 !important; padding: 0 !important; max-width: 100% !important; }
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col lg:flex-row">
+  <!-- Mobile Top Header -->
+  <header class="no-print lg:hidden sticky top-0 z-30 bg-white border-b border-slate-200 px-4 py-3 flex items-center justify-between">
+    <div class="flex items-center gap-2.5">
+      <div class="w-8 h-8 rounded-lg bg-brand-600 text-white flex items-center justify-center shadow-sm">
+        <i data-lucide="check-square" class="w-4 h-4"></i>
+      </div>
+      <span class="font-bold text-slate-900 text-base tracking-tight">NhắcViệc Pro</span>
+    </div>
+    <div class="flex items-center gap-2">
+      <button id="mobileBellBtn" class="relative p-2 rounded-lg hover:bg-slate-100 text-slate-600" aria-label="Nhắc nhở">
+        <i data-lucide="bell" class="w-5 h-5"></i>
+        <span id="mobileBellBadge" class="hidden absolute top-1 right-1 w-4 h-4 text-[10px] font-bold bg-rose-500 text-white rounded-full flex items-center justify-center">0</span>
+      </button>
+      <button id="mobileMenuBtn" class="p-2 rounded-lg hover:bg-slate-100 text-slate-600" aria-label="Mở menu">
+        <i data-lucide="menu" class="w-5 h-5"></i>
+      </button>
+    </div>
+  </header>
+
+  <!-- Sidebar Overlay on Mobile -->
+  <div id="sidebarOverlay" class="no-print hidden fixed inset-0 bg-slate-900/40 z-40 lg:hidden"></div>
+
+  <!-- Sidebar -->
+  <aside id="sidebar" class="no-print fixed lg:sticky top-0 left-0 z-50 h-screen w-64 bg-white border-r border-slate-200 flex flex-col transform -translate-x-full lg:translate-x-0 transition-transform duration-200 ease-in-out shrink-0">
+    <div class="p-5 flex items-center justify-between border-b border-slate-100">
+      <div class="flex items-center gap-2.5">
+        <div class="w-9 h-9 rounded-xl bg-brand-600 text-white flex items-center justify-center shadow-sm">
+          <i data-lucide="check-square" class="w-5 h-5"></i>
+        </div>
+        <div>
+          <h1 class="font-bold text-slate-900 text-base leading-tight">NhắcViệc Pro</h1>
+          <p class="text-[11px] text-slate-500">Theo dõi &amp; thống kê</p>
+        </div>
+      </div>
+      <button id="closeSidebarBtn" class="lg:hidden p-1.5 rounded-lg hover:bg-slate-100 text-slate-500" aria-label="Đóng menu">
+        <i data-lucide="x" class="w-4 h-4"></i>
+      </button>
+    </div>
+
+    <nav class="flex-1 p-3 space-y-1 overflow-y-auto custom-scroll">
+      <button data-tab="dashboard" class="nav-item active w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm text-slate-600 hover:bg-slate-50 transition">
+        <i data-lucide="layout-dashboard" class="w-4 h-4"></i>
+        <span>Tổng quan</span>
+      </button>
+      <button data-tab="tasks" class="nav-item w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm text-slate-600 hover:bg-slate-50 transition">
+        <i data-lucide="list-todo" class="w-4 h-4"></i>
+        <span>Nhiệm vụ</span>
+        <span id="navTaskCount" class="ml-auto text-xs bg-slate-100 text-slate-600 px-2 py-0.5 rounded-full font-medium">0</span>
+      </button>
+      <button data-tab="reminders" class="nav-item w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm text-slate-600 hover:bg-slate-50 transition">
+        <i data-lucide="bell-ring" class="w-4 h-4"></i>
+        <span>Lịch nhắc việc</span>
+        <span id="navDueCount" class="ml-auto hidden text-xs bg-rose-100 text-rose-700 px-2 py-0.5 rounded-full font-semibold">0</span>
+      </button>
+      <button data-tab="reports" class="nav-item w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm text-slate-600 hover:bg-slate-50 transition">
+        <i data-lucide="bar-chart-3" class="w-4 h-4"></i>
+        <span>Thống kê &amp; Kết quả</span>
+      </button>
+    </nav>
+
+    <div class="p-4 border-t border-slate-100 space-y-3">
+      <button id="openAddModalSidebar" class="w-full flex items-center justify-center gap-2 bg-brand-600 hover:bg-brand-700 text-white font-medium text-sm py-2.5 px-4 rounded-lg shadow-sm transition">
+        <i data-lucide="plus" class="w-4 h-4"></i>
+        <span>Thêm nhiệm vụ mới</span>
+      </button>
+      <div class="flex items-center justify-between text-xs text-slate-500 pt-1">
+        <button id="soundToggleBtn" class="flex items-center gap-1.5 hover:text-slate-800 transition" title="Bật/tắt âm báo nhắc việc">
+          <i id="soundIcon" data-lucide="volume-2" class="w-3.5 h-3.5"></i>
+          <span id="soundLabel">Âm báo: Bật</span>
+        </button>
+        <button id="testReminderBtn" class="text-brand-600 hover:text-brand-700 font-medium hover:underline">Thử nhắc</button>
+      </div>
+      <button id="openClearAllBtn" class="w-full flex items-center justify-center gap-1.5 text-[11px] font-medium text-slate-500 hover:text-rose-600 hover:bg-rose-50 py-1.5 rounded-lg transition" title="Xóa toàn bộ dữ liệu mẫu để tự nhập mới">
+        <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
+        <span>Xóa dữ liệu mẫu (bắt đầu trống)</span>
+      </button>
+    </div>
+  </aside>
+
+  <!-- Main Content -->
+  <main class="print-full flex-1 min-w-0 flex flex-col">
+    <!-- Desktop Top Bar -->
+    <div class="no-print hidden lg:flex items-center justify-between px-8 py-4 bg-white border-b border-slate-200 sticky top-0 z-20">
+      <div>
+        <h2 id="pageTitle" class="text-xl font-bold text-slate-900">Tổng quan công việc</h2>
+        <p id="currentDateLabel" class="text-xs text-slate-500 mt-0.5"></p>
+      </div>
+      <div class="flex items-center gap-3">
+        <div class="relative">
+          <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
+          <input id="globalSearch" type="text" placeholder="Tìm nhanh nhiệm vụ..." class="pl-9 pr-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand-500/30 focus:border-brand-500 w-60" />
+        </div>
+        <button id="headerBellBtn" class="relative p-2 rounded-lg border border-slate-200 hover:bg-slate-50 text-slate-600 transition" title="Xem nhắc việc cần chú ý">
+          <i data-lucide="bell" class="w-4 h-4"></i>
+          <span id="headerBellBadge" class="hidden absolute -top-1 -right-1 w-4 h-4 text-[10px] font-bold bg-rose-500 text-white rounded-full flex items-center justify-center">0</span>
+        </button>
+        <button id="openAddModalHeader" class="flex items-center gap-1.5 bg-brand-600 hover:bg-brand-700 text-white text-sm font-medium px-3.5 py-2 rounded-lg shadow-sm transition">
+          <i data-lucide="plus" class="w-4 h-4"></i>
+          <span>Tạo nhiệm vụ</span>
+        </button>
+      </div>
+    </div>
+
+    <div class="p-4 sm:p-6 lg:p-8 max-w-7xl w-full mx-auto space-y-6">
+      <!-- TAB: DASHBOARD -->
+      <section id="tab-dashboard" class="tab-panel space-y-6">
+        <!-- KPI Row -->
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+          <div class="bg-white rounded-xl p-4 sm:p-5 border border-slate-200/80 shadow-sm">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-medium text-slate-500 uppercase tracking-wider">Tổng nhiệm vụ</span>
+              <span class="w-8 h-8 rounded-lg bg-indigo-50 text-brand-600 flex items-center justify-center">
+                <i data-lucide="layers" class="w-4 h-4"></i>
+              </span>
+            </div>
+            <p id="kpiTotal" class="text-2xl sm:text-3xl font-bold text-slate-900 mt-3">0</p>
+            <p id="kpiTotalSub" class="text-xs text-slate-500 mt-1">Đang theo dõi</p>
+          </div>
+
+          <div class="bg-white rounded-xl p-4 sm:p-5 border border-slate-200/80 shadow-sm">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-medium text-slate-500 uppercase tracking-wider">Hoàn thành</span>
+              <span class="w-8 h-8 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center">
+                <i data-lucide="check-circle-2" class="w-4 h-4"></i>
+              </span>
+            </div>
+            <p id="kpiDone" class="text-2xl sm:text-3xl font-bold text-emerald-600 mt-3">0</p>
+            <div class="flex items-center gap-2 mt-1.5">
+              <div class="flex-1 h-1.5 bg-slate-100 rounded-full overflow-hidden">
+                <div id="kpiDoneBar" class="h-full bg-emerald-500 rounded-full transition-all" style="width: 0%"></div>
+              </div>
+              <span id="kpiDonePct" class="text-xs font-semibold text-emerald-700">0%</span>
+            </div>
+          </div>
+
+          <div class="bg-white rounded-xl p-4 sm:p-5 border border-slate-200/80 shadow-sm">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-medium text-slate-500 uppercase tracking-wider">Đang thực hiện</span>
+              <span class="w-8 h-8 rounded-lg bg-amber-50 text-amber-600 flex items-center justify-center">
+                <i data-lucide="clock" class="w-4 h-4"></i>
+              </span>
+            </div>
+            <p id="kpiInProgress" class="text-2xl sm:text-3xl font-bold text-amber-600 mt-3">0</p>
+            <p id="kpiAvgProgress" class="text-xs text-slate-500 mt-1">Tiến độ TB: 0%</p>
+          </div>
+
+          <div class="bg-white rounded-xl p-4 sm:p-5 border border-slate-200/80 shadow-sm">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-medium text-slate-500 uppercase tracking-wider">Quá hạn / Nhắc</span>
+              <span class="w-8 h-8 rounded-lg bg-rose-50 text-rose-600 flex items-center justify-center">
+                <i data-lucide="alert-circle" class="w-4 h-4"></i>
+              </span>
+            </div>
+            <p id="kpiOverdue" class="text-2xl sm:text-3xl font-bold text-rose-600 mt-3">0</p>
+            <p id="kpiDueToday" class="text-xs text-rose-600/80 mt-1">0 việc đến hạn hôm nay</p>
+          </div>
+        </div>
+
+        <!-- Charts Row -->
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          <div class="bg-white rounded-xl p-5 border border-slate-200/80 shadow-sm">
+            <h3 class="text-sm font-semibold text-slate-900 mb-1">Phân bổ trạng thái</h3>
+            <p class="text-xs text-slate-500 mb-4">Tỷ lệ nhiệm vụ theo tiến độ hiện tại</p>
+            <div class="relative h-64">
+              <canvas id="statusDoughnutChart"></canvas>
+            </div>
+          </div>
+
+          <div class="lg:col-span-2 bg-white rounded-xl p-5 border border-slate-200/80 shadow-sm">
+            <div class="flex items-center justify-between mb-4">
+              <div>
+                <h3 class="text-sm font-semibold text-slate-900">Kết quả thực hiện theo danh mục</h3>
+                <p class="text-xs text-slate-500">So sánh tổng nhiệm vụ và số đã hoàn thành</p>
+              </div>
+              <button data-goto="reports" class="text-xs font-medium text-brand-600 hover:text-brand-700 hover:underline">Xem báo cáo chi tiết →</button>
+            </div>
+            <div class="relative h-64">
+              <canvas id="categoryBarChart"></canvas>
+            </div>
+          </div>
+        </div>
+
+        <!-- Upcoming Reminders & Recent Results -->
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <div class="bg-white rounded-xl border border-slate-200/80 shadow-sm overflow-hidden">
+            <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+              <div class="flex items-center gap-2">
+                <i data-lucide="bell-ring" class="w-4 h-4 text-rose-500"></i>
+                <h3 class="text-sm font-semibold text-slate-900">Nhắc việc sắp tới &amp; quá hạn</h3>
+              </div>
+              <button data-goto="reminders" class="text-xs font-medium text-brand-600 hover:underline">Tất cả</button>
+            </div>
+            <div id="dashboardRemindersList" class="divide-y divide-slate-100"></div>
+          </div>
+
+          <div class="bg-white rounded-xl border border-slate-200/80 shadow-sm overflow-hidden">
+            <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+              <div class="flex items-center gap-2">
+                <i data-lucide="award" class="w-4 h-4 text-emerald-600"></i>
+                <h3 class="text-sm font-semibold text-slate-900">Kết quả thực hiện nổi bật</h3>
+              </div>
+              <button data-goto="tasks" class="text-xs font-medium text-brand-600 hover:underline">Quản lý</button>
+            </div>
+            <div id="dashboardResultsList" class="divide-y divide-slate-100"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB: TASKS -->
+      <section id="tab-tasks" class="tab-panel hidden space-y-5">
+        <!-- Toolbar -->
+        <div class="bg-white rounded-xl p-4 border border-slate-200/80 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-3">
+          <div class="flex flex-wrap items-center gap-2.5">
+            <div class="relative flex-1 sm:flex-none">
+              <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
+              <input id="taskSearch" type="text" placeholder="Tìm nhiệm vụ, kết quả..." class="pl-9 pr-3 py-1.5 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand-500/30 w-full sm:w-52" />
+            </div>
+            <select id="filterStatus" class="text-sm border border-slate-200 rounded-lg px-2.5 py-1.5 bg-white focus:outline-none focus:ring-2 focus:ring-brand-500/30">
+              <option value="all">Tất cả trạng thái</option>
+              <option value="todo">Chưa làm</option>
+              <option value="in_progress">Đang làm</option>
+              <option value="done">Hoàn thành</option>
+              <option value="overdue">Quá hạn</option>
+            </select>
+            <select id="filterCategory" class="text-sm border border-slate-200 rounded-lg px-2.5 py-1.5 bg-white focus:outline-none focus:ring-2 focus:ring-brand-500/30">
+              <option value="all">Tất cả danh mục</option>
+              <option value="Công việc">Công việc</option>
+              <option value="Dự án">Dự án</option>
+              <option value="Họp & Báo cáo">Họp &amp; Báo cáo</option>
+              <option value="Cá nhân">Cá nhân</option>
+              <option value="Học tập">Học tập</option>
+            </select>
+            <select id="filterPriority" class="text-sm border border-slate-200 rounded-lg px-2.5 py-1.5 bg-white focus:outline-none focus:ring-2 focus:ring-brand-500/30">
+              <option value="all">Mọi mức ưu tiên</option>
+              <option value="high">Ưu tiên cao</option>
+              <option value="medium">Trung bình</option>
+              <option value="low">Thấp</option>
+            </select>
+            <select id="filterRecurrence" class="text-sm border border-slate-200 rounded-lg px-2.5 py-1.5 bg-white focus:outline-none focus:ring-2 focus:ring-brand-500/30">
+              <option value="all">Tất cả tần suất</option>
+              <option value="recurring">Nhiệm vụ định kỳ</option>
+              <option value="once">Làm một lần</option>
+            </select>
+          </div>
+          <div class="flex items-center gap-2">
+            <select id="sortTasks" class="text-sm border border-slate-200 rounded-lg px-2.5 py-1.5 bg-white focus:outline-none">
+              <option value="dueAsc">Hạn chót gần nhất</option>
+              <option value="priorityDesc">Ưu tiên cao nhất</option>
+              <option value="progressDesc">Tiến độ cao nhất</option>
+            </select>
+            <div class="inline-flex rounded-lg border border-slate-200 p-0.5 bg-slate-50">
+              <button id="viewListBtn" class="px-2.5 py-1 rounded-md text-xs font-medium bg-white shadow-sm text-slate-900" title="Dạng danh sách">
+                <i data-lucide="list" class="w-4 h-4"></i>
+              </button>
+              <button id="viewBoardBtn" class="px-2.5 py-1 rounded-md text-xs font-medium text-slate-500 hover:text-slate-800" title="Dạng bảng Kanban">
+                <i data-lucide="columns-3" class="w-4 h-4"></i>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Task List Container -->
+        <div id="taskListContainer" class="space-y-3"></div>
+
+        <!-- Kanban Board Container -->
+        <div id="taskBoardContainer" class="hidden grid grid-cols-1 md:grid-cols-3 gap-4"></div>
+      </section>
+
+      <!-- TAB: REMINDERS -->
+      <section id="tab-reminders" class="tab-panel hidden space-y-6">
+        <div class="bg-gradient-to-r from-indigo-600 to-violet-600 rounded-xl p-5 text-white shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div>
+            <h3 class="text-base font-semibold flex items-center gap-2">
+              <i data-lucide="bell-ring" class="w-5 h-5"></i>
+              Trung tâm nhắc việc thông minh
+            </h3>
+            <p class="text-indigo-100 text-sm mt-1">Hệ thống tự động kiểm tra lịch nhắc mỗi 15 giây khi đang mở và phát âm báo khi đến giờ.</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <button id="exportIcsRemindersBtn" class="bg-white/15 hover:bg-white/25 text-white text-sm font-medium px-3.5 py-2 rounded-lg backdrop-blur transition flex items-center gap-1.5">
+              <i data-lucide="calendar-plus" class="w-4 h-4"></i>
+              <span>Xuất lịch (.ics)</span>
+            </button>
+            <button id="triggerTestFromReminders" class="bg-white/15 hover:bg-white/25 text-white text-sm font-medium px-3.5 py-2 rounded-lg backdrop-blur transition">
+              Kiểm tra âm báo
+            </button>
+            <button id="addTaskFromReminders" class="bg-white text-indigo-700 hover:bg-indigo-50 text-sm font-semibold px-3.5 py-2 rounded-lg shadow-sm transition">
+              + Đặt nhắc mới
+            </button>
+          </div>
+        </div>
+
+        <div id="remindersTimeline" class="space-y-6"></div>
+      </section>
+
+      <!-- TAB: REPORTS & RESULTS -->
+      <section id="tab-reports" class="tab-panel hidden space-y-6">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 no-print">
+          <div>
+            <h3 class="text-lg font-bold text-slate-900">Báo cáo thống kê &amp; Kết quả thực hiện</h3>
+            <p class="text-xs text-slate-500">Tổng hợp hiệu suất hoàn thành đúng hạn và kết quả chi tiết từng nhiệm vụ</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <button id="exportIcsReportsBtn" class="flex items-center gap-1.5 text-sm font-medium bg-indigo-50 border border-indigo-200 hover:bg-indigo-100 text-indigo-700 px-3 py-2 rounded-lg transition" title="Tải file lịch .ics để thêm vào Apple/Google Calendar">
+              <i data-lucide="calendar-plus" class="w-4 h-4"></i>
+              <span>Xuất lịch (.ics)</span>
+            </button>
+            <button id="exportCsvBtn" class="flex items-center gap-1.5 text-sm font-medium bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 px-3 py-2 rounded-lg transition">
+              <i data-lucide="download" class="w-4 h-4"></i>
+              <span>Xuất CSV</span>
+            </button>
+            <button id="exportJsonBtn" class="flex items-center gap-1.5 text-sm font-medium bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 px-3 py-2 rounded-lg transition">
+              <i data-lucide="file-json" class="w-4 h-4"></i>
+              <span>Sao lưu JSON</span>
+            </button>
+            <label class="flex items-center gap-1.5 text-sm font-medium bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 px-3 py-2 rounded-lg cursor-pointer transition">
+              <i data-lucide="upload" class="w-4 h-4"></i>
+              <span>Nhập JSON</span>
+              <input id="importJsonInput" type="file" accept=".json" class="hidden" />
+            </label>
+            <button id="printReportBtn" class="flex items-center gap-1.5 text-sm font-medium bg-brand-600 hover:bg-brand-700 text-white px-3.5 py-2 rounded-lg shadow-sm transition">
+              <i data-lucide="printer" class="w-4 h-4"></i>
+              <span>In báo cáo</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Summary Metrics -->
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+          <div class="bg-white rounded-xl p-4 border border-slate-200/80 shadow-sm">
+            <p class="text-xs font-medium text-slate-500">Tỷ lệ hoàn thành chung</p>
+            <p id="repCompletionRate" class="text-2xl font-bold text-emerald-600 mt-1">0%</p>
+            <p id="repCompletionDetail" class="text-[11px] text-slate-500 mt-1">0 / 0 nhiệm vụ</p>
+          </div>
+          <div class="bg-white rounded-xl p-4 border border-slate-200/80 shadow-sm">
+            <p class="text-xs font-medium text-slate-500">Hoàn thành đúng hạn</p>
+            <p id="repOnTimeRate" class="text-2xl font-bold text-brand-600 mt-1">0%</p>
+            <p id="repOnTimeDetail" class="text-[11px] text-slate-500 mt-1">0 việc xong trước hạn</p>
+          </div>
+          <div class="bg-white rounded-xl p-4 border border-slate-200/80 shadow-sm">
+            <p class="text-xs font-medium text-slate-500">Tiến độ trung bình</p>
+            <p id="repAvgProgress" class="text-2xl font-bold text-slate-900 mt-1">0%</p>
+            <p class="text-[11px] text-slate-500 mt-1">Trên tất cả nhiệm vụ</p>
+          </div>
+          <div class="bg-white rounded-xl p-4 border border-slate-200/80 shadow-sm">
+            <p class="text-xs font-medium text-slate-500">Ưu tiên cao đã xong</p>
+            <p id="repHighDone" class="text-2xl font-bold text-amber-600 mt-1">0 / 0</p>
+            <p class="text-[11px] text-slate-500 mt-1">Trọng tâm cần bám sát</p>
+          </div>
+        </div>
+
+        <!-- Analytics Charts -->
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <div class="bg-white rounded-xl p-5 border border-slate-200/80 shadow-sm">
+            <h4 class="text-sm font-semibold text-slate-900 mb-1">Xu hướng hoàn thành 7 ngày gần nhất</h4>
+            <p class="text-xs text-slate-500 mb-4">Số lượng nhiệm vụ đã hoàn tất theo từng ngày</p>
+            <div class="relative h-64">
+              <canvas id="trendLineChart"></canvas>
+            </div>
+          </div>
+          <div class="bg-white rounded-xl p-5 border border-slate-200/80 shadow-sm">
+            <h4 class="text-sm font-semibold text-slate-900 mb-1">Tiến độ trung bình theo danh mục (%)</h4>
+            <p class="text-xs text-slate-500 mb-4">Đánh giá mức độ thực hiện ở từng mảng công việc</p>
+            <div class="relative h-64">
+              <canvas id="progressHorizChart"></canvas>
+            </div>
+          </div>
+        </div>
+
+        <!-- Detailed Results Table -->
+        <div class="bg-white rounded-xl border border-slate-200/80 shadow-sm overflow-hidden">
+          <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+            <h4 class="text-sm font-semibold text-slate-900">Bảng chi tiết kết quả thực hiện</h4>
+            <span id="repTableCount" class="text-xs text-slate-500">0 dòng</span>
+          </div>
+          <div class="overflow-x-auto custom-scroll">
+            <table class="w-full text-sm text-left border-collapse">
+              <thead class="bg-slate-50 text-slate-600 text-xs uppercase tracking-wider border-b border-slate-200">
+                <tr>
+                  <th class="px-4 py-3 font-semibold">Nhiệm vụ</th>
+                  <th class="px-4 py-3 font-semibold">Danh mục</th>
+                  <th class="px-4 py-3 font-semibold">Hạn chót</th>
+                  <th class="px-4 py-3 font-semibold">Tiến độ</th>
+                  <th class="px-4 py-3 font-semibold">Đánh giá hạn</th>
+                  <th class="px-4 py-3 font-semibold">Kết quả thực hiện</th>
+                </tr>
+              </thead>
+              <tbody id="resultsTableBody" class="divide-y divide-slate-100"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <!-- ADD / EDIT TASK MODAL -->
+  <div id="taskModal" class="no-print hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-xs">
+    <div class="bg-white rounded-2xl shadow-xl w-full max-w-xl max-h-[92vh] overflow-y-auto custom-scroll">
+      <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between sticky top-0 bg-white z-10">
+        <h3 id="modalTitle" class="text-base font-bold text-slate-900">Thêm nhiệm vụ mới</h3>
+        <button id="closeTaskModal" class="p-1.5 rounded-lg hover:bg-slate-100 text-slate-500">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <form id="taskForm" class="p-6 space-y-4">
+        <input type="hidden" id="taskIdInput" />
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Tiêu đề nhiệm vụ <span class="text-rose-500">*</span></label>
+          <input id="taskTitleInput" required type="text" placeholder="Ví dụ: Hoàn thiện báo cáo tổng kết Q4" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand-500/30 focus:border-brand-500" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Mô tả / Yêu cầu chi tiết</label>
+          <textarea id="taskDescInput" rows="2" placeholder="Ghi chú phạm vi công việc, người phối hợp..." class="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand-500/30"></textarea>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Danh mục</label>
+            <select id="taskCategoryInput" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg bg-white focus:outline-none">
+              <option value="Công việc">Công việc</option>
+              <option value="Dự án">Dự án</option>
+              <option value="Họp & Báo cáo">Họp &amp; Báo cáo</option>
+              <option value="Cá nhân">Cá nhân</option>
+              <option value="Học tập">Học tập</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Mức độ ưu tiên</label>
+            <select id="taskPriorityInput" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg bg-white focus:outline-none">
+              <option value="high">Cao</option>
+              <option value="medium" selected>Trung bình</option>
+              <option value="low">Thấp</option>
+            </select>
+          </div>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Hạn hoàn thành <span class="text-rose-500">*</span></label>
+            <input id="taskDueInput" required type="datetime-local" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand-500/30" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Nhắc nhở trước</label>
+            <select id="taskRemindInput" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg bg-white focus:outline-none">
+              <option value="0">Đúng giờ hạn chót</option>
+              <option value="15">Trước 15 phút</option>
+              <option value="30" selected>Trước 30 phút</option>
+              <option value="60">Trước 1 giờ</option>
+              <option value="1440">Trước 1 ngày</option>
+            </select>
+          </div>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 p-3 rounded-xl bg-indigo-50/60 border border-indigo-100">
+          <div>
+            <label class="block text-xs font-semibold text-indigo-900 mb-1 flex items-center gap-1.5">
+              <i data-lucide="repeat" class="w-3.5 h-3.5 text-brand-600"></i>
+              <span>Lặp lại định kỳ</span>
+            </label>
+            <select id="taskRecurrenceInput" class="w-full px-3 py-2 text-sm border border-indigo-200/80 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-brand-500/30">
+              <option value="none">Không lặp lại (một lần)</option>
+              <option value="daily">Hằng ngày</option>
+              <option value="weekdays">Ngày làm việc (T2–T6)</option>
+              <option value="weekly">Hằng tuần</option>
+              <option value="monthly">Hằng tháng</option>
+            </select>
+          </div>
+          <div id="recurrenceEndWrapper" class="hidden">
+            <label class="block text-xs font-semibold text-indigo-900 mb-1">Kết thúc lặp (tùy chọn)</label>
+            <input id="taskRecurrenceEndInput" type="date" class="w-full px-3 py-2 text-sm border border-indigo-200/80 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-brand-500/30" />
+            <p class="text-[10px] text-indigo-700/80 mt-1">Để trống nếu lặp liên tục. Tự tạo kỳ mới khi hoàn thành.</p>
+          </div>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-1">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Trạng thái</label>
+            <select id="taskStatusInput" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg bg-white focus:outline-none">
+              <option value="todo">Chưa làm</option>
+              <option value="in_progress">Đang thực hiện</option>
+              <option value="done">Hoàn thành</option>
+            </select>
+          </div>
+          <div>
+            <div class="flex items-center justify-between mb-1">
+              <label class="text-xs font-semibold text-slate-700">Tiến độ hoàn thành</label>
+              <span id="progressPreview" class="text-xs font-bold text-brand-600">0%</span>
+            </div>
+            <input id="taskProgressInput" type="range" min="0" max="100" step="5" value="0" class="w-full accent-brand-600 mt-2" />
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Kết quả thực hiện / Minh chứng</label>
+          <textarea id="taskResultInput" rows="2" placeholder="Ví dụ: Đã gửi bản nháp cho trưởng nhóm, đạt 100% chỉ tiêu đề ra..." class="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand-500/30"></textarea>
+        </div>
+        <div class="flex items-center justify-end gap-2.5 pt-3 border-t border-slate-100">
+          <button type="button" id="cancelTaskModal" class="px-4 py-2 text-sm font-medium text-slate-600 hover:bg-slate-100 rounded-lg transition">Hủy</button>
+          <button type="submit" class="px-5 py-2 text-sm font-semibold bg-brand-600 hover:bg-brand-700 text-white rounded-lg shadow-sm transition">Lưu nhiệm vụ</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- DELETE CONFIRM MODAL -->
+  <div id="deleteModal" class="no-print hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50">
+    <div class="bg-white rounded-2xl shadow-xl w-full max-w-sm p-6 text-center space-y-4">
+      <div class="w-12 h-12 rounded-full bg-rose-50 text-rose-600 flex items-center justify-center mx-auto">
+        <i data-lucide="trash-2" class="w-6 h-6"></i>
+      </div>
+      <div>
+        <h4 class="text-base font-bold text-slate-900">Xác nhận xóa nhiệm vụ?</h4>
+        <p id="deleteTaskName" class="text-sm text-slate-500 mt-1">Hành động này không thể hoàn tác.</p>
+      </div>
+      <div class="flex items-center justify-center gap-3 pt-2">
+        <button id="cancelDeleteBtn" class="px-4 py-2 text-sm font-medium text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-lg transition">Hủy</button>
+        <button id="confirmDeleteBtn" class="px-4 py-2 text-sm font-semibold text-white bg-rose-600 hover:bg-rose-700 rounded-lg transition">Xóa ngay</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- CLEAR ALL CONFIRM MODAL -->
+  <div id="clearAllModal" class="no-print hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50">
+    <div class="bg-white rounded-2xl shadow-xl w-full max-w-sm p-6 text-center space-y-4">
+      <div class="w-12 h-12 rounded-full bg-amber-50 text-amber-600 flex items-center justify-center mx-auto">
+        <i data-lucide="rotate-ccw" class="w-6 h-6"></i>
+      </div>
+      <div>
+        <h4 class="text-base font-bold text-slate-900">Xóa toàn bộ dữ liệu hiện tại?</h4>
+        <p class="text-sm text-slate-500 mt-1">Toàn bộ nhiệm vụ (kể cả dữ liệu mẫu) sẽ được xóa sạch để bạn bắt đầu nhập danh sách riêng. Bạn có thể sao lưu JSON trước nếu cần.</p>
+      </div>
+      <div class="flex items-center justify-center gap-3 pt-2">
+        <button id="cancelClearAllBtn" class="px-4 py-2 text-sm font-medium text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-lg transition">Hủy</button>
+        <button id="confirmClearAllBtn" class="px-4 py-2 text-sm font-semibold text-white bg-amber-600 hover:bg-amber-700 rounded-lg transition">Xóa để bắt đầu trống</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- TOAST CONTAINER -->
+  <div id="toastContainer" class="no-print fixed bottom-4 right-4 z-50 flex flex-col gap-2 max-w-sm w-[calc(100vw-2rem)]"></div>
+
+  <script>
+    const STORAGE_KEY = 'nhacviec_pro_tasks_v1';
+    const SOUND_KEY = 'nhacviec_pro_sound_v1';
+
+    let tasks = [];
+    let currentTab = 'dashboard';
+    let taskViewMode = 'list';
+    let soundEnabled = true;
+    let pendingDeleteId = null;
+    let notifiedIds = new Set();
+    let charts = {};
+
+    function toLocalDatetimeInput(date) {
+      const pad = n => String(n).padStart(2, '0');
+      return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+    }
+
+    function offsetDays(days, hour = 17, minute = 0) {
+      const d = new Date();
+      d.setDate(d.getDate() + days);
+      d.setHours(hour, minute, 0, 0);
+      return toLocalDatetimeInput(d);
+    }
+
+    function getSeedTasks() {
+      return [
+        {
+          id: 't1',
+          title: 'Hoàn thiện báo cáo tổng kết Q4/2026',
+          description: 'Tổng hợp số liệu KPI các phòng ban và đính kèm biểu đồ so sánh năm trước.',
+          category: 'Họp & Báo cáo',
+          priority: 'high',
+          dueDate: offsetDays(0, 23, 30),
+          remindBefore: 30,
+          status: 'in_progress',
+          progress: 75,
+          resultNote: 'Đã xong phần số liệu kinh doanh, đang rà soát lại biểu đồ tài chính.',
+          completedAt: null,
+          createdAt: offsetDays(-5, 9, 0)
+        },
+        {
+          id: 't2',
+          title: 'Gửi kế hoạch công việc tháng 01/2027',
+          description: 'Liệt kê mục tiêu trọng tâm, nhân sự phụ trách và mốc thời gian bàn giao.',
+          category: 'Công việc',
+          priority: 'high',
+          dueDate: offsetDays(-1, 17, 0),
+          remindBefore: 60,
+          recurrence: 'monthly',
+          recurrenceEnd: '',
+          status: 'todo',
+          progress: 20,
+          resultNote: 'Đã lên khung mục tiêu, cần chốt lại ngân sách với bộ phận liên quan.',
+          completedAt: null,
+          createdAt: offsetDays(-6, 10, 0)
+        },
+        {
+          id: 't3',
+          title: 'Họp rà soát tiến độ dự án Website mới',
+          description: 'Kiểm tra giao diện trang chủ, luồng thanh toán và hiệu năng tải trang.',
+          category: 'Dự án',
+          priority: 'medium',
+          dueDate: offsetDays(1, 9, 30),
+          remindBefore: 30,
+          recurrence: 'weekly',
+          recurrenceEnd: '',
+          status: 'in_progress',
+          progress: 60,
+          resultNote: 'Hoàn tất 3/5 module chính, còn lại kiểm thử bảo mật.',
+          completedAt: null,
+          createdAt: offsetDays(-4, 14, 0)
+        },
+        {
+          id: 't4',
+          title: 'Kiểm tra và ký phụ lục hợp đồng nhà cung cấp',
+          description: 'Rà soát điều khoản bảo hành, thời hạn thanh toán năm 2027.',
+          category: 'Công việc',
+          priority: 'high',
+          dueDate: offsetDays(-2, 16, 0),
+          remindBefore: 60,
+          status: 'done',
+          progress: 100,
+          resultNote: 'Đã ký xong bản chính thức và lưu trữ hồ sơ lên hệ thống.',
+          completedAt: offsetDays(-2, 14, 30),
+          createdAt: offsetDays(-8, 8, 30)
+        },
+        {
+          id: 't5',
+          title: 'Cập nhật tài liệu hướng dẫn vận hành nội bộ',
+          description: 'Bổ sung quy trình xử lý yêu cầu hỗ trợ khách hàng cấp 1.',
+          category: 'Dự án',
+          priority: 'medium',
+          dueDate: offsetDays(2, 15, 0),
+          remindBefore: 1440,
+          status: 'done',
+          progress: 100,
+          resultNote: 'Đã xuất bản phiên bản v2.3 và chia sẻ đến toàn bộ 18 thành viên.',
+          completedAt: offsetDays(-1, 11, 20),
+          createdAt: offsetDays(-7, 13, 0)
+        },
+        {
+          id: 't6',
+          title: 'Ôn tập khóa học phân tích dữ liệu Excel nâng cao',
+          description: 'Thực hành PivotTable, Power Query và thiết kế bảng điều khiển KPI.',
+          category: 'Học tập',
+          priority: 'low',
+          dueDate: offsetDays(4, 20, 0),
+          remindBefore: 30,
+          status: 'in_progress',
+          progress: 45,
+          resultNote: 'Hoàn thành 4/9 bài học thực hành.',
+          completedAt: null,
+          createdAt: offsetDays(-3, 20, 0)
+        },
+        {
+          id: 't7',
+          title: 'Khám sức khỏe định kỳ cuối năm',
+          description: 'Nhịn ăn sáng trước 8 giờ để làm xét nghiệm tổng quát.',
+          category: 'Cá nhân',
+          priority: 'medium',
+          dueDate: offsetDays(3, 8, 0),
+          remindBefore: 1440,
+          status: 'todo',
+          progress: 0,
+          resultNote: 'Đã đặt lịch hẹn trực tuyến.',
+          completedAt: null,
+          createdAt: offsetDays(-2, 19, 0)
+        },
+        {
+          id: 't8',
+          title: 'Tổng hợp danh sách phản hồi khách hàng tháng 12',
+          description: 'Phân loại lỗi sản phẩm và đề xuất cải tiến ưu tiên cao.',
+          category: 'Họp & Báo cáo',
+          priority: 'medium',
+          dueDate: offsetDays(-3, 18, 0),
+          remindBefore: 30,
+          status: 'done',
+          progress: 100,
+          resultNote: 'Thu thập 42 phản hồi, rút ra 5 cải tiến trọng điểm cho Q1.',
+          completedAt: offsetDays(-3, 16, 45),
+          createdAt: offsetDays(-10, 9, 0)
+        }
+      ];
+    }
+
+    function loadState() {
+      let hasSavedKey = false;
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw !== null) {
+          hasSavedKey = true;
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed)) tasks = parsed;
+        }
+        const s = localStorage.getItem(SOUND_KEY);
+        if (s !== null) soundEnabled = s === 'true';
+      } catch (e) {
+        tasks = getSeedTasks();
+        return;
+      }
+      if (!hasSavedKey) tasks = getSeedTasks();
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(tasks));
+        localStorage.setItem(SOUND_KEY, String(soundEnabled));
+      } catch (e) {
+        // Fallback to in-memory only
+      }
+    }
+
+    function isOverdue(task) {
+      if (task.status === 'done') return false;
+      return new Date(task.dueDate).getTime() < Date.now();
+    }
+
+    function isDueToday(task) {
+      const d = new Date(task.dueDate);
+      const now = new Date();
+      return d.getFullYear() === now.getFullYear() &&
+             d.getMonth() === now.getMonth() &&
+             d.getDate() === now.getDate();
+    }
+
+    function isOnTimeDone(task) {
+      if (task.status !== 'done') return false;
+      if (!task.completedAt) return true;
+      return new Date(task.completedAt).getTime() <= new Date(task.dueDate).getTime();
+    }
+
+    function formatDateTime(str) {
+      if (!str) return '—';
+      const d = new Date(str);
+      if (isNaN(d.getTime())) return str;
+      const pad = n => String(n).padStart(2, '0');
+      return `${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+    }
+
+    function escapeHtml(text) {
+      return String(text || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#039;');
+    }
+
+    function priorityBadge(priority) {
+      if (priority === 'high') return '<span class="px-2 py-0.5 text-[11px] font-semibold rounded-full bg-rose-50 text-rose-700 border border-rose-200/70">Cao</span>';
+      if (priority === 'medium') return '<span class="px-2 py-0.5 text-[11px] font-semibold rounded-full bg-amber-50 text-amber-700 border border-amber-200/70">Trung bình</span>';
+      return '<span class="px-2 py-0.5 text-[11px] font-semibold rounded-full bg-slate-100 text-slate-600 border border-slate-200">Thấp</span>';
+    }
+
+    function statusBadge(task) {
+      if (task.status === 'done') return '<span class="px-2 py-0.5 text-[11px] font-semibold rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200/70">Hoàn thành</span>';
+      if (isOverdue(task)) return '<span class="px-2 py-0.5 text-[11px] font-semibold rounded-full bg-rose-50 text-rose-700 border border-rose-200/70">Quá hạn</span>';
+      if (task.status === 'in_progress') return '<span class="px-2 py-0.5 text-[11px] font-semibold rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200/70">Đang làm</span>';
+      return '<span class="px-2 py-0.5 text-[11px] font-semibold rounded-full bg-slate-100 text-slate-600 border border-slate-200">Chưa làm</span>';
+    }
+
+    function recurrenceLabel(rec) {
+      const map = {
+        daily: 'Hằng ngày',
+        weekdays: 'T2–T6',
+        weekly: 'Hằng tuần',
+        monthly: 'Hằng tháng'
+      };
+      return map[rec] || '';
+    }
+
+    function recurrenceBadge(task) {
+      if (!task.recurrence || task.recurrence === 'none') return '';
+      const label = recurrenceLabel(task.recurrence);
+      if (!label) return '';
+      return `<span class="inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-semibold rounded-full bg-violet-50 text-violet-700 border border-violet-200/70" title="Tự động tạo kỳ tiếp theo khi hoàn thành"><i data-lucide="repeat" class="w-3 h-3"></i>${label}</span>`;
+    }
+
+    function getNextDueDate(currentDueStr, rec) {
+      const d = new Date(currentDueStr);
+      if (isNaN(d.getTime())) return currentDueStr;
+      if (rec === 'daily') {
+        d.setDate(d.getDate() + 1);
+      } else if (rec === 'weekdays') {
+        d.setDate(d.getDate() + 1);
+        const day = d.getDay();
+        if (day === 6) d.setDate(d.getDate() + 2);
+        else if (day === 0) d.setDate(d.getDate() + 1);
+      } else if (rec === 'weekly') {
+        d.setDate(d.getDate() + 7);
+      } else if (rec === 'monthly') {
+        const origDate = d.getDate();
+        d.setMonth(d.getMonth() + 1);
+        if (d.getDate() < origDate) d.setDate(0);
+      }
+      return toLocalDatetimeInput(d);
+    }
+
+    function spawnNextRecurrence(task) {
+      if (!task.recurrence || task.recurrence === 'none' || task.recurrenceSpawned) return null;
+      const nextDue = getNextDueDate(task.dueDate, task.recurrence);
+      if (task.recurrenceEnd) {
+        const endMs = new Date(task.recurrenceEnd + 'T23:59:59').getTime();
+        if (new Date(nextDue).getTime() > endMs) return null;
+      }
+      const nextTask = {
+        id: 't_' + Date.now() + '_' + Math.floor(Math.random() * 1000),
+        title: task.title,
+        description: task.description || '',
+        category: task.category,
+        priority: task.priority,
+        dueDate: nextDue,
+        remindBefore: task.remindBefore ?? 30,
+        recurrence: task.recurrence,
+        recurrenceEnd: task.recurrenceEnd || '',
+        recurrenceSpawned: false,
+        status: 'todo',
+        progress: 0,
+        resultNote: '',
+        completedAt: null,
+        createdAt: toLocalDatetimeInput(new Date())
+      };
+      task.recurrenceSpawned = true;
+      tasks.unshift(nextTask);
+      return nextTask;
+    }
+
+    function updateRecurrenceEndUI() {
+      const rec = document.getElementById('taskRecurrenceInput').value;
+      const wrap = document.getElementById('recurrenceEndWrapper');
+      if (wrap) wrap.classList.toggle('hidden', rec === 'none');
+    }
+
+    function playChime() {
+      if (!soundEnabled) return;
+      try {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) return;
+        const ctx = new AudioCtx();
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(587.33, ctx.currentTime);
+        osc.frequency.exponentialRampToValueAtTime(880, ctx.currentTime + 0.14);
+        gain.gain.setValueAtTime(0.08, ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.45);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start();
+        osc.stop(ctx.currentTime + 0.46);
+      } catch (e) {
+        // Ignore audio errors before user interaction
+      }
+    }
+
+    function showToast(title, message, type = 'info') {
+      const container = document.getElementById('toastContainer');
+      const colors = {
+        info: 'border-indigo-200 bg-white text-slate-800',
+        success: 'border-emerald-200 bg-emerald-50 text-emerald-900',
+        warning: 'border-amber-200 bg-amber-50 text-amber-900',
+        danger: 'border-rose-200 bg-rose-50 text-rose-900'
+      };
+      const iconName = type === 'success' ? 'check-circle-2' : type === 'danger' ? 'bell-ring' : type === 'warning' ? 'alert-triangle' : 'info';
+      const el = document.createElement('div');
+      el.className = `toast-enter border rounded-xl shadow-lg p-3.5 flex items-start gap-3 ${colors[type] || colors.info}`;
+      el.innerHTML = `
+        <i data-lucide="${iconName}" class="w-4 h-4 mt-0.5 shrink-0"></i>
+        <div class="flex-1 min-w-0">
+          <p class="text-xs font-bold">${escapeHtml(title)}</p>
+          <p class="text-xs opacity-90 mt-0.5">${escapeHtml(message)}</p>
+        </div>
+        <button class="opacity-60 hover:opacity-100 text-xs" onclick="this.parentElement.remove()">✕</button>
+      `;
+      container.appendChild(el);
+      if (window.lucide) lucide.createIcons();
+      setTimeout(() => { if (el.parentElement) el.remove(); }, 5500);
+    }
+
+    function updateSoundUI() {
+      const label = document.getElementById('soundLabel');
+      const icon = document.getElementById('soundIcon');
+      if (label) label.textContent = soundEnabled ? 'Âm báo: Bật' : 'Âm báo: Tắt';
+      if (icon) icon.setAttribute('data-lucide', soundEnabled ? 'volume-2' : 'volume-x');
+      if (window.lucide) lucide.createIcons();
+    }
+
+    function switchTab(tab) {
+      currentTab = tab;
+      document.querySelectorAll('.tab-panel').forEach(p => p.classList.add('hidden'));
+      const panel = document.getElementById(`tab-${tab}`);
+      if (panel) panel.classList.remove('hidden');
+
+      document.querySelectorAll('.nav-item').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.tab === tab);
+      });
+
+      const titles = {
+        dashboard: 'Tổng quan công việc',
+        tasks: 'Quản lý nhiệm vụ & nhắc việc',
+        reminders: 'Lịch nhắc việc thông minh',
+        reports: 'Thống kê & Kết quả thực hiện'
+      };
+      const titleEl = document.getElementById('pageTitle');
+      if (titleEl) titleEl.textContent = titles[tab] || 'NhắcViệc Pro';
+
+      // Close mobile sidebar
+      document.getElementById('sidebar').classList.add('-translate-x-full');
+      document.getElementById('sidebarOverlay').classList.add('hidden');
+
+      renderAll();
+    }
+
+    function updateHeaderBadges() {
+      const overdueCount = tasks.filter(isOverdue).length;
+      const dueTodayCount = tasks.filter(t => t.status !== 'done' && isDueToday(t)).length;
+      const alertCount = overdueCount + dueTodayCount;
+
+      document.getElementById('navTaskCount').textContent = tasks.length;
+      const navDue = document.getElementById('navDueCount');
+      navDue.textContent = alertCount;
+      navDue.classList.toggle('hidden', alertCount === 0);
+
+      ['headerBellBadge', 'mobileBellBadge'].forEach(id => {
+        const b = document.getElementById(id);
+        if (b) {
+          b.textContent = alertCount;
+          b.classList.toggle('hidden', alertCount === 0);
+        }
+      });
+    }
+
+    function renderDashboard() {
+      const total = tasks.length;
+      const done = tasks.filter(t => t.status === 'done').length;
+      const inProg = tasks.filter(t => t.status === 'in_progress' && !isOverdue(t)).length;
+      const overdue = tasks.filter(isOverdue).length;
+      const dueToday = tasks.filter(t => t.status !== 'done' && isDueToday(t)).length;
+      const donePct = total ? Math.round((done / total) * 100) : 0;
+      const avgProg = total ? Math.round(tasks.reduce((s, t) => s + Number(t.progress || 0), 0) / total) : 0;
+
+      document.getElementById('kpiTotal').textContent = total;
+      document.getElementById('kpiTotalSub').textContent = `${tasks.filter(t => t.priority === 'high' && t.status !== 'done').length} việc ưu tiên cao chưa xong`;
+      document.getElementById('kpiDone').textContent = done;
+      document.getElementById('kpiDonePct').textContent = `${donePct}%`;
+      document.getElementById('kpiDoneBar').style.width = `${donePct}%`;
+      document.getElementById('kpiInProgress').textContent = inProg;
+      document.getElementById('kpiAvgProgress').textContent = `Tiến độ TB: ${avgProg}%`;
+      document.getElementById('kpiOverdue').textContent = overdue;
+      document.getElementById('kpiDueToday').textContent = `${dueToday} việc đến hạn hôm nay`;
+
+      // Upcoming reminders list
+      const upcoming = tasks
+        .filter(t => t.status !== 'done')
+        .sort((a, b) => new Date(a.dueDate) - new Date(b.dueDate))
+        .slice(0, 5);
+      const remContainer = document.getElementById('dashboardRemindersList');
+      if (!upcoming.length) {
+        remContainer.innerHTML = '<div class="p-6 text-center text-sm text-slate-400">Không có nhắc việc nào đang chờ. Tuyệt vời!</div>';
+      } else {
+        remContainer.innerHTML = upcoming.map(t => {
+          const ov = isOverdue(t);
+          return `
+            <div class="px-5 py-3.5 flex items-start justify-between gap-3 hover:bg-slate-50/80 transition">
+              <div class="min-w-0 flex-1">
+                <div class="flex items-center gap-2 flex-wrap">
+                  <span class="text-sm font-semibold text-slate-800 truncate">${escapeHtml(t.title)}</span>
+                  ${ov ? '<span class="text-[10px] font-bold px-1.5 py-0.5 bg-rose-100 text-rose-700 rounded">QUÁ HẠN</span>' : ''}
+                </div>
+                <p class="text-xs text-slate-500 mt-1 flex items-center gap-1.5">
+                  <i data-lucide="calendar-clock" class="w-3.5 h-3.5"></i>
+                  <span>${formatDateTime(t.dueDate)}</span>
+                  <span>•</span>
+                  <span>${escapeHtml(t.category)}</span>
+                </p>
+              </div>
+              <div class="flex items-center gap-1.5 shrink-0">
+                <button data-action="snooze" data-id="${t.id}" class="p-1.5 rounded-lg border border-slate-200 hover:bg-slate-100 text-slate-600" title="Hoãn nhắc +15 phút">
+                  <i data-lucide="alarm-clock-plus" class="w-3.5 h-3.5"></i>
+                </button>
+                <button data-action="complete" data-id="${t.id}" class="p-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200/70" title="Đánh dấu hoàn thành">
+                  <i data-lucide="check" class="w-3.5 h-3.5"></i>
+                </button>
+              </div>
+            </div>
+          `;
+        }).join('');
+      }
+
+      // Recent results list
+      const results = tasks
+        .filter(t => t.resultNote && t.resultNote.trim())
+        .sort((a, b) => Number(b.progress) - Number(a.progress))
+        .slice(0, 5);
+      const resContainer = document.getElementById('dashboardResultsList');
+      if (!results.length) {
+        resContainer.innerHTML = '<div class="p-6 text-center text-sm text-slate-400">Chưa có ghi chú kết quả thực hiện nào.</div>';
+      } else {
+        resContainer.innerHTML = results.map(t => `
+          <div class="px-5 py-3.5 hover:bg-slate-50/80 transition">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-sm font-semibold text-slate-800 truncate">${escapeHtml(t.title)}</span>
+              <span class="text-xs font-bold ${t.progress == 100 ? 'text-emerald-600' : 'text-brand-600'}">${t.progress}%</span>
+            </div>
+            <p class="text-xs text-slate-500 mt-1 line-clamp-2">${escapeHtml(t.resultNote)}</p>
+          </div>
+        `).join('');
+      }
+
+      renderDashboardCharts();
+    }
+
+    function destroyChart(key) {
+      if (charts[key]) {
+        charts[key].destroy();
+        delete charts[key];
+      }
+    }
+
+    function renderDashboardCharts() {
+      const done = tasks.filter(t => t.status === 'done').length;
+      const overdue = tasks.filter(isOverdue).length;
+      const inProg = tasks.filter(t => t.status === 'in_progress' && !isOverdue(t)).length;
+      const todo = tasks.filter(t => t.status === 'todo' && !isOverdue(t)).length;
+
+      destroyChart('statusDoughnut');
+      const ctx1 = document.getElementById('statusDoughnutChart').getContext('2d');
+      charts.statusDoughnut = new Chart(ctx1, {
+        type: 'doughnut',
+        data: {
+          labels: ['Hoàn thành', 'Đang làm', 'Chưa làm', 'Quá hạn'],
+          datasets: [{
+            data: [done, inProg, todo, overdue],
+            backgroundColor: ['#10b981', '#6366f1', '#94a3b8', '#f43f5e'],
+            borderWidth: 2,
+            borderColor: '#ffffff'
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          cutout: '64%',
+          plugins: {
+            legend: { position: 'bottom', labels: { boxWidth: 10, padding: 14, font: { family: 'Inter', size: 12 } } }
+          }
+        }
+      });
+
+      const categories = ['Công việc', 'Dự án', 'Họp & Báo cáo', 'Cá nhân', 'Học tập'];
+      const totalByCat = categories.map(c => tasks.filter(t => t.category === c).length);
+      const doneByCat = categories.map(c => tasks.filter(t => t.category === c && t.status === 'done').length);
+
+      destroyChart('categoryBar');
+      const ctx2 = document.getElementById('categoryBarChart').getContext('2d');
+      charts.categoryBar = new Chart(ctx2, {
+        type: 'bar',
+        data: {
+          labels: categories,
+          datasets: [
+            { label: 'Tổng số', data: totalByCat, backgroundColor: '#c7d2fe', borderRadius: 6 },
+            { label: 'Đã hoàn thành', data: doneByCat, backgroundColor: '#4f46e5', borderRadius: 6 }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          scales: {
+            y: { beginAtZero: true, ticks: { stepSize: 1, precision: 0 }, grid: { color: '#f1f5f9' } },
+            x: { grid: { display: false } }
+          },
+          plugins: {
+            legend: { position: 'top', align: 'end', labels: { boxWidth: 10, font: { family: 'Inter', size: 12 } } }
+          }
+        }
+      });
+    }
+
+    function getFilteredTasks() {
+      const q = (document.getElementById('taskSearch').value || '').toLowerCase().trim();
+      const st = document.getElementById('filterStatus').value;
+      const cat = document.getElementById('filterCategory').value;
+      const pr = document.getElementById('filterPriority').value;
+      const rec = document.getElementById('filterRecurrence').value;
+      const sort = document.getElementById('sortTasks').value;
+
+      let list = tasks.filter(t => {
+        if (q && !(t.title.toLowerCase().includes(q) || (t.description || '').toLowerCase().includes(q) || (t.resultNote || '').toLowerCase().includes(q))) {
+          return false;
+        }
+        if (st === 'overdue') {
+          if (!isOverdue(t)) return false;
+        } else if (st !== 'all' && t.status !== st) {
+          return false;
+        }
+        if (cat !== 'all' && t.category !== cat) return false;
+        if (pr !== 'all' && t.priority !== pr) return false;
+        if (rec === 'recurring' && (!t.recurrence || t.recurrence === 'none')) return false;
+        if (rec === 'once' && t.recurrence && t.recurrence !== 'none') return false;
+        return true;
+      });
+
+      const prRank = { high: 3, medium: 2, low: 1 };
+      list.sort((a, b) => {
+        if (sort === 'priorityDesc') return (prRank[b.priority] || 0) - (prRank[a.priority] || 0);
+        if (sort === 'progressDesc') return Number(b.progress) - Number(a.progress);
+        return new Date(a.dueDate) - new Date(b.dueDate);
+      });
+      return list;
+    }
+
+    function renderTasks() {
+      const filtered = getFilteredTasks();
+      const listEl = document.getElementById('taskListContainer');
+      const boardEl = document.getElementById('taskBoardContainer');
+
+      listEl.classList.toggle('hidden', taskViewMode !== 'list');
+      boardEl.classList.toggle('hidden', taskViewMode !== 'board');
+
+      if (taskViewMode === 'list') {
+        if (!filtered.length) {
+          listEl.innerHTML = `
+            <div class="bg-white rounded-xl border border-dashed border-slate-300 p-10 text-center">
+              <p class="text-sm font-medium text-slate-600">Không tìm thấy nhiệm vụ nào phù hợp bộ lọc.</p>
+              <button onclick="openTaskModal()" class="mt-3 text-sm font-semibold text-brand-600 hover:underline">+ Thêm nhiệm vụ mới</button>
+            </div>
+          `;
+          return;
+        }
+
+        listEl.innerHTML = filtered.map(t => {
+          const ov = isOverdue(t);
+          return `
+            <div class="bg-white rounded-xl border ${ov ? 'border-rose-200' : 'border-slate-200/80'} p-4 sm:p-5 shadow-sm hover:shadow-md transition">
+              <div class="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
+                <div class="flex items-start gap-3 flex-1 min-w-0">
+                  <button data-action="toggle-done" data-id="${t.id}" class="mt-0.5 w-5 h-5 rounded-md border flex items-center justify-center shrink-0 transition ${t.status === 'done' ? 'bg-emerald-500 border-emerald-500 text-white' : 'border-slate-300 hover:border-brand-500'}">
+                    ${t.status === 'done' ? '<i data-lucide="check" class="w-3.5 h-3.5"></i>' : ''}
+                  </button>
+                  <div class="min-w-0 flex-1">
+                    <div class="flex flex-wrap items-center gap-2">
+                      <h4 class="text-sm sm:text-base font-semibold ${t.status === 'done' ? 'line-through text-slate-400' : 'text-slate-900'}">${escapeHtml(t.title)}</h4>
+                      ${statusBadge(t)}
+                      ${priorityBadge(t.priority)}
+                      ${recurrenceBadge(t)}
+                      <span class="px-2 py-0.5 text-[11px] font-medium rounded-full bg-slate-100 text-slate-600">${escapeHtml(t.category)}</span>
+                    </div>
+                    ${t.description ? `<p class="text-xs text-slate-500 mt-1.5">${escapeHtml(t.description)}</p>` : ''}
+                    ${t.resultNote ? `
+                      <div class="mt-2.5 bg-slate-50 border border-slate-100 rounded-lg px-3 py-2 text-xs text-slate-700">
+                        <span class="font-semibold text-slate-800">Kết quả:</span> ${escapeHtml(t.resultNote)}
+                      </div>
+                    ` : ''}
+                    <div class="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-slate-500">
+                      <span class="flex items-center gap-1 ${ov ? 'text-rose-600 font-medium' : ''}">
+                        <i data-lucide="clock" class="w-3.5 h-3.5"></i>
+                        Hạn: ${formatDateTime(t.dueDate)}
+                      </span>
+                      <span class="flex items-center gap-1">
+                        <i data-lucide="bell" class="w-3.5 h-3.5"></i>
+                        Nhắc trước ${t.remindBefore == 0 ? 'đúng giờ' : t.remindBefore >= 1440 ? '1 ngày' : `${t.remindBefore} phút`}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="flex sm:flex-col items-center sm:items-end justify-between gap-3 shrink-0 sm:w-44">
+                  <div class="w-36 sm:w-full">
+                    <div class="flex justify-between text-xs mb-1">
+                      <span class="text-slate-500">Tiến độ</span>
+                      <span class="font-bold text-slate-800">${t.progress}%</span>
+                    </div>
+                    <div class="h-2 bg-slate-100 rounded-full overflow-hidden">
+                      <div class="h-full rounded-full transition-all ${t.progress == 100 ? 'bg-emerald-500' : ov ? 'bg-rose-500' : 'bg-brand-600'}" style="width: ${t.progress}%"></div>
+                    </div>
+                  </div>
+                  <div class="flex items-center gap-1.5">
+                    <button data-action="export-ics" data-id="${t.id}" class="p-1.5 rounded-lg border border-indigo-200 bg-indigo-50/70 hover:bg-indigo-100 text-indigo-700" title="Thêm vào Lịch điện thoại (.ics)">
+                      <i data-lucide="calendar-plus" class="w-3.5 h-3.5"></i>
+                    </button>
+                    <button data-action="edit" data-id="${t.id}" class="p-1.5 rounded-lg border border-slate-200 hover:bg-slate-50 text-slate-600" title="Sửa / Cập nhật kết quả">
+                      <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
+                    </button>
+                    <button data-action="delete" data-id="${t.id}" class="p-1.5 rounded-lg border border-slate-200 hover:bg-rose-50 hover:text-rose-600 text-slate-500" title="Xóa">
+                      <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          `;
+        }).join('');
+      } else {
+        const cols = [
+          { key: 'todo', title: 'Chưa làm', accent: 'bg-slate-500', items: filtered.filter(t => t.status === 'todo') },
+          { key: 'in_progress', title: 'Đang thực hiện', accent: 'bg-brand-600', items: filtered.filter(t => t.status === 'in_progress') },
+          { key: 'done', title: 'Hoàn thành', accent: 'bg-emerald-500', items: filtered.filter(t => t.status === 'done') }
+        ];
+        boardEl.innerHTML = cols.map(c => `
+          <div class="bg-slate-100/80 rounded-xl p-3 border border-slate-200/70 flex flex-col gap-3">
+            <div class="flex items-center justify-between px-1">
+              <div class="flex items-center gap-2">
+                <span class="w-2.5 h-2.5 rounded-full ${c.accent}"></span>
+                <h4 class="text-sm font-semibold text-slate-800">${c.title}</h4>
+              </div>
+              <span class="text-xs font-semibold bg-white text-slate-600 px-2 py-0.5 rounded-full border border-slate-200">${c.items.length}</span>
+            </div>
+            <div class="space-y-2.5">
+              ${c.items.length ? c.items.map(t => `
+                <div class="bg-white rounded-xl p-3.5 border border-slate-200/80 shadow-xs space-y-2">
+                  <div class="flex items-start justify-between gap-2">
+                    <h5 class="text-sm font-semibold text-slate-800 leading-snug">${escapeHtml(t.title)}</h5>
+                    ${priorityBadge(t.priority)}
+                  </div>
+                  <div class="flex flex-wrap items-center gap-1.5">
+                    <p class="text-[11px] text-slate-500">${escapeHtml(t.category)} • ${formatDateTime(t.dueDate)}</p>
+                    ${recurrenceBadge(t)}
+                  </div>
+                  <div class="flex items-center gap-2">
+                    <div class="flex-1 h-1.5 bg-slate-100 rounded-full overflow-hidden">
+                      <div class="h-full ${t.progress == 100 ? 'bg-emerald-500' : 'bg-brand-600'}" style="width:${t.progress}%"></div>
+                    </div>
+                    <span class="text-[11px] font-semibold text-slate-700">${t.progress}%</span>
+                  </div>
+                  <div class="flex items-center justify-end gap-1.5 pt-1 border-t border-slate-100">
+                    ${c.key !== 'done' ? `<button data-action="complete" data-id="${t.id}" class="text-[11px] font-medium text-emerald-700 bg-emerald-50 hover:bg-emerald-100 px-2 py-1 rounded-md">Xong</button>` : ''}
+                    <button data-action="edit" data-id="${t.id}" class="text-[11px] font-medium text-slate-600 hover:bg-slate-100 px-2 py-1 rounded-md">Sửa</button>
+                  </div>
+                </div>
+              `).join('') : '<div class="text-center text-xs text-slate-400 py-6">Trống</div>'}
+            </div>
+          </div>
+        `).join('');
+      }
+    }
+
+    function renderReminders() {
+      const active = tasks.filter(t => t.status !== 'done').sort((a, b) => new Date(a.dueDate) - new Date(b.dueDate));
+      const now = new Date();
+      const startToday = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+      const startTomorrow = startToday + 86400000;
+      const startDayAfter = startTomorrow + 86400000;
+
+      const groups = [
+        { label: 'Quá hạn cần xử lý ngay', color: 'text-rose-700 bg-rose-50 border-rose-200', items: active.filter(t => new Date(t.dueDate).getTime() < Date.now()) },
+        { label: 'Hôm nay', color: 'text-amber-700 bg-amber-50 border-amber-200', items: active.filter(t => { const ms = new Date(t.dueDate).getTime(); return ms >= Date.now() && ms < startTomorrow; }) },
+        { label: 'Ngày mai', color: 'text-indigo-700 bg-indigo-50 border-indigo-200', items: active.filter(t => { const ms = new Date(t.dueDate).getTime(); return ms >= startTomorrow && ms < startDayAfter; }) },
+        { label: 'Sắp tới', color: 'text-slate-700 bg-slate-100 border-slate-200', items: active.filter(t => new Date(t.dueDate).getTime() >= startDayAfter) }
+      ];
+
+      const container = document.getElementById('remindersTimeline');
+      container.innerHTML = groups.map(g => `
+        <div class="space-y-3">
+          <div class="flex items-center gap-2">
+            <span class="px-2.5 py-1 rounded-full text-xs font-bold border ${g.color}">${g.label}</span>
+            <span class="text-xs text-slate-500">${g.items.length} nhiệm vụ</span>
+          </div>
+          ${g.items.length ? `
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+              ${g.items.map(t => `
+                <div class="bg-white rounded-xl p-4 border border-slate-200/80 shadow-sm flex flex-col justify-between gap-3">
+                  <div>
+                    <div class="flex items-start justify-between gap-2">
+                      <h4 class="text-sm font-semibold text-slate-900">${escapeHtml(t.title)}</h4>
+                      <div class="flex items-center gap-1 shrink-0">
+                        ${recurrenceBadge(t)}
+                        ${priorityBadge(t.priority)}
+                      </div>
+                    </div>
+                    <p class="text-xs text-slate-500 mt-1.5 flex items-center gap-1.5">
+                      <i data-lucide="calendar" class="w-3.5 h-3.5"></i>
+                      Hạn: <span class="font-medium text-slate-700">${formatDateTime(t.dueDate)}</span>
+                    </p>
+                  </div>
+                  <div class="flex items-center justify-between pt-2 border-t border-slate-100">
+                    <span class="text-[11px] text-slate-500">Tiến độ: <strong>${t.progress}%</strong></span>
+                    <div class="flex items-center gap-1.5">
+                      <button data-action="export-ics" data-id="${t.id}" class="text-xs font-medium px-2 py-1 rounded-lg border border-indigo-200 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 flex items-center gap-1" title="Thêm vào Lịch điện thoại (.ics)">
+                        <i data-lucide="calendar-plus" class="w-3.5 h-3.5"></i>
+                        <span>Lịch</span>
+                      </button>
+                      <button data-action="snooze" data-id="${t.id}" class="text-xs font-medium px-2.5 py-1 rounded-lg border border-slate-200 hover:bg-slate-50 text-slate-600">+15p</button>
+                      <button data-action="complete" data-id="${t.id}" class="text-xs font-semibold px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white">Hoàn thành</button>
+                    </div>
+                  </div>
+                </div>
+              `).join('')}
+            </div>
+          ` : '<div class="text-xs text-slate-400 italic pl-2">Không có nhiệm vụ nào trong nhóm này.</div>'}
+        </div>
+      `).join('');
+    }
+
+    function renderReports() {
+      const total = tasks.length;
+      const doneList = tasks.filter(t => t.status === 'done');
+      const doneCount = doneList.length;
+      const onTimeCount = doneList.filter(isOnTimeDone).length;
+      const avgProg = total ? Math.round(tasks.reduce((s, t) => s + Number(t.progress || 0), 0) / total) : 0;
+      const highTotal = tasks.filter(t => t.priority === 'high').length;
+      const highDone = tasks.filter(t => t.priority === 'high' && t.status === 'done').length;
+
+      document.getElementById('repCompletionRate').textContent = `${total ? Math.round((doneCount / total) * 100) : 0}%`;
+      document.getElementById('repCompletionDetail').textContent = `${doneCount} / ${total} nhiệm vụ`;
+      document.getElementById('repOnTimeRate').textContent = `${doneCount ? Math.round((onTimeCount / doneCount) * 100) : 0}%`;
+      document.getElementById('repOnTimeDetail').textContent = `${onTimeCount} việc hoàn thành đúng hạn`;
+      document.getElementById('repAvgProgress').textContent = `${avgProg}%`;
+      document.getElementById('repHighDone').textContent = `${highDone} / ${highTotal}`;
+      document.getElementById('repTableCount').textContent = `${total} nhiệm vụ`;
+
+      // Table body
+      const tbody = document.getElementById('resultsTableBody');
+      tbody.innerHTML = tasks.map(t => {
+        let evalBadge = '<span class="text-xs text-slate-500">Chưa xong</span>';
+        if (t.status === 'done') {
+          evalBadge = isOnTimeDone(t)
+            ? '<span class="px-2 py-0.5 text-[11px] font-semibold rounded-full bg-emerald-50 text-emerald-700">Đúng hạn</span>'
+            : '<span class="px-2 py-0.5 text-[11px] font-semibold rounded-full bg-amber-50 text-amber-700">Trễ hạn</span>';
+        } else if (isOverdue(t)) {
+          evalBadge = '<span class="px-2 py-0.5 text-[11px] font-semibold rounded-full bg-rose-50 text-rose-700">Quá hạn</span>';
+        }
+        return `
+          <tr class="hover:bg-slate-50/70">
+            <td class="px-4 py-3 font-medium text-slate-900 min-w-[200px]">${escapeHtml(t.title)}</td>
+            <td class="px-4 py-3 text-slate-600 whitespace-nowrap">${escapeHtml(t.category)}</td>
+            <td class="px-4 py-3 text-slate-600 whitespace-nowrap">${formatDateTime(t.dueDate)}</td>
+            <td class="px-4 py-3 whitespace-nowrap">
+              <div class="flex items-center gap-2">
+                <div class="w-16 h-1.5 bg-slate-100 rounded-full overflow-hidden">
+                  <div class="h-full ${t.progress == 100 ? 'bg-emerald-500' : 'bg-brand-600'}" style="width:${t.progress}%"></div>
+                </div>
+                <span class="text-xs font-semibold text-slate-700">${t.progress}%</span>
+              </div>
+            </td>
+            <td class="px-4 py-3 whitespace-nowrap">${evalBadge}</td>
+            <td class="px-4 py-3 text-xs text-slate-600 min-w-[220px]">${escapeHtml(t.resultNote || '—')}</td>
+          </tr>
+        `;
+      }).join('');
+
+      // Trend Chart (last 7 days)
+      const labels = [];
+      const dataCounts = [];
+      for (let i = 6; i >= 0; i--) {
+        const d = new Date();
+        d.setDate(d.getDate() - i);
+        const pad = n => String(n).padStart(2, '0');
+        labels.push(`${pad(d.getDate())}/${pad(d.getMonth() + 1)}`);
+        const count = doneList.filter(t => {
+          if (!t.completedAt) return false;
+          const c = new Date(t.completedAt);
+          return c.getFullYear() === d.getFullYear() && c.getMonth() === d.getMonth() && c.getDate() === d.getDate();
+        }).length;
+        dataCounts.push(count);
+      }
+
+      destroyChart('trendLine');
+      const ctxL = document.getElementById('trendLineChart').getContext('2d');
+      charts.trendLine = new Chart(ctxL, {
+        type: 'line',
+        data: {
+          labels,
+          datasets: [{
+            label: 'Nhiệm vụ hoàn thành',
+            data: dataCounts,
+            borderColor: '#4f46e5',
+            backgroundColor: 'rgba(79,70,229,0.1)',
+            fill: true,
+            tension: 0.35,
+            pointRadius: 4,
+            pointBackgroundColor: '#4f46e5'
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          scales: {
+            y: { beginAtZero: true, ticks: { stepSize: 1, precision: 0 }, grid: { color: '#f1f5f9' } },
+            x: { grid: { display: false } }
+          },
+          plugins: { legend: { display: false } }
+        }
+      });
+
+      // Avg progress per category
+      const categories = ['Công việc', 'Dự án', 'Họp & Báo cáo', 'Cá nhân', 'Học tập'];
+      const avgByCat = categories.map(c => {
+        const items = tasks.filter(t => t.category === c);
+        if (!items.length) return 0;
+        return Math.round(items.reduce((s, t) => s + Number(t.progress || 0), 0) / items.length);
+      });
+
+      destroyChart('progressHoriz');
+      const ctxH = document.getElementById('progressHorizChart').getContext('2d');
+      charts.progressHoriz = new Chart(ctxH, {
+        type: 'bar',
+        data: {
+          labels: categories,
+          datasets: [{
+            label: 'Tiến độ TB (%)',
+            data: avgByCat,
+            backgroundColor: '#10b981',
+            borderRadius: 6
+          }]
+        },
+        options: {
+          indexAxis: 'y',
+          responsive: true,
+          maintainAspectRatio: false,
+          scales: {
+            x: { beginAtZero: true, max: 100, grid: { color: '#f1f5f9' } },
+            y: { grid: { display: false } }
+          },
+          plugins: { legend: { display: false } }
+        }
+      });
+    }
+
+    function renderAll() {
+      updateHeaderBadges();
+      if (currentTab === 'dashboard') renderDashboard();
+      if (currentTab === 'tasks') renderTasks();
+      if (currentTab === 'reminders') renderReminders();
+      if (currentTab === 'reports') renderReports();
+      if (window.lucide) lucide.createIcons();
+    }
+
+    function openTaskModal(taskId = null) {
+      const modal = document.getElementById('taskModal');
+      const form = document.getElementById('taskForm');
+      form.reset();
+
+      if (taskId) {
+        const t = tasks.find(x => x.id === taskId);
+        if (!t) return;
+        document.getElementById('modalTitle').textContent = 'Cập nhật nhiệm vụ & kết quả';
+        document.getElementById('taskIdInput').value = t.id;
+        document.getElementById('taskTitleInput').value = t.title;
+        document.getElementById('taskDescInput').value = t.description || '';
+        document.getElementById('taskCategoryInput').value = t.category;
+        document.getElementById('taskPriorityInput').value = t.priority;
+        document.getElementById('taskDueInput').value = t.dueDate;
+        document.getElementById('taskRemindInput').value = String(t.remindBefore ?? 30);
+        document.getElementById('taskRecurrenceInput').value = t.recurrence || 'none';
+        document.getElementById('taskRecurrenceEndInput').value = t.recurrenceEnd || '';
+        updateRecurrenceEndUI();
+        document.getElementById('taskStatusInput').value = t.status;
+        document.getElementById('taskProgressInput').value = t.progress;
+        document.getElementById('progressPreview').textContent = `${t.progress}%`;
+        document.getElementById('taskResultInput').value = t.resultNote || '';
+      } else {
+        document.getElementById('modalTitle').textContent = 'Thêm nhiệm vụ mới';
+        document.getElementById('taskIdInput').value = '';
+        const defaultDue = new Date(Date.now() + 3600000 * 3);
+        defaultDue.setMinutes(0, 0, 0);
+        document.getElementById('taskDueInput').value = toLocalDatetimeInput(defaultDue);
+        document.getElementById('taskRecurrenceInput').value = 'none';
+        document.getElementById('taskRecurrenceEndInput').value = '';
+        updateRecurrenceEndUI();
+        document.getElementById('taskProgressInput').value = 0;
+        document.getElementById('progressPreview').textContent = '0%';
+      }
+      modal.classList.remove('hidden');
+      if (window.lucide) lucide.createIcons();
+    }
+
+    function closeTaskModal() {
+      document.getElementById('taskModal').classList.add('hidden');
+    }
+
+    function handleAction(action, id) {
+      const idx = tasks.findIndex(t => t.id === id);
+      if (idx === -1) return;
+      const t = tasks[idx];
+
+      if (action === 'edit') {
+        openTaskModal(id);
+      } else if (action === 'delete') {
+        pendingDeleteId = id;
+        document.getElementById('deleteTaskName').textContent = `Bạn có chắc muốn xóa "${t.title}"?`;
+        document.getElementById('deleteModal').classList.remove('hidden');
+      } else if (action === 'complete' || action === 'toggle-done') {
+        if (action === 'toggle-done' && t.status === 'done') {
+          t.status = 'in_progress';
+          t.progress = 50;
+          t.completedAt = null;
+          showToast('Đã mở lại', `"${t.title}" chuyển sang đang thực hiện.`, 'info');
+        } else {
+          t.status = 'done';
+          t.progress = 100;
+          t.completedAt = toLocalDatetimeInput(new Date());
+          const nextTask = spawnNextRecurrence(t);
+          if (nextTask) {
+            showToast('Hoàn thành & tạo kỳ mới!', `Đã xong "${t.title}" và lên lịch kỳ tiếp theo vào ${formatDateTime(nextTask.dueDate)}.`, 'success');
+          } else {
+            showToast('Hoàn thành!', `Đã đánh dấu hoàn tất "${t.title}".`, 'success');
+          }
+          playChime();
+        }
+        saveState();
+        renderAll();
+      } else if (action === 'export-ics') {
+        exportTasksToICS([t], `nhac_viec_${t.id}.ics`);
+      } else if (action === 'snooze') {
+        const d = new Date(Math.max(new Date(t.dueDate).getTime(), Date.now()) + 15 * 60000);
+        t.dueDate = toLocalDatetimeInput(d);
+        notifiedIds.delete(t.id);
+        saveState();
+        renderAll();
+        showToast('Đã hoãn nhắc', `"${t.title}" được dời thêm 15 phút (${formatDateTime(t.dueDate)}).`, 'warning');
+      }
+    }
+
+    function checkReminders() {
+      const now = Date.now();
+      tasks.forEach(t => {
+        if (t.status === 'done' || notifiedIds.has(t.id)) return;
+        const dueMs = new Date(t.dueDate).getTime();
+        const remindMs = dueMs - (Number(t.remindBefore || 0) * 60000);
+        if (now >= remindMs && now <= dueMs + 10 * 60000) {
+          notifiedIds.add(t.id);
+          playChime();
+          showToast('Nhắc việc đến giờ!', `${t.title} (Hạn: ${formatDateTime(t.dueDate)})`, 'danger');
+        }
+      });
+    }
+
+    function formatICSDateUTC(date) {
+      const pad = n => String(n).padStart(2, '0');
+      return `${date.getUTCFullYear()}${pad(date.getUTCMonth() + 1)}${pad(date.getUTCDate())}T${pad(date.getUTCHours())}${pad(date.getUTCMinutes())}${pad(date.getUTCSeconds())}Z`;
+    }
+
+    function escapeICSText(str) {
+      return String(str || '')
+        .replace(/\\/g, '\\\\')
+        .replace(/;/g, '\\;')
+        .replace(/,/g, '\\,')
+        .replace(/\r?\n/g, '\\n');
+    }
+
+    function buildRRule(task) {
+      if (!task.recurrence || task.recurrence === 'none') return '';
+      let rule = '';
+      if (task.recurrence === 'daily') rule = 'FREQ=DAILY';
+      else if (task.recurrence === 'weekdays') rule = 'FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR';
+      else if (task.recurrence === 'weekly') rule = 'FREQ=WEEKLY';
+      else if (task.recurrence === 'monthly') rule = 'FREQ=MONTHLY';
+      if (!rule) return '';
+      if (task.recurrenceEnd) {
+        const endDate = new Date(task.recurrenceEnd + 'T23:59:59');
+        if (!isNaN(endDate.getTime())) {
+          rule += `;UNTIL=${formatICSDateUTC(endDate)}`;
+        }
+      }
+      return `RRULE:${rule}`;
+    }
+
+    function exportTasksToICS(taskList, filename = null) {
+      const valid = taskList.filter(t => t && t.dueDate && !isNaN(new Date(t.dueDate).getTime()));
+      if (!valid.length) {
+        showToast('Không có nhiệm vụ', 'Không có nhiệm vụ chưa hoàn thành hợp lệ để xuất lịch.', 'warning');
+        return;
+      }
+      const nowStamp = formatICSDateUTC(new Date());
+      const lines = [
+        'BEGIN:VCALENDAR',
+        'VERSION:2.0',
+        'PRODID:-//NhacViecPro//TaskReminder//VN',
+        'CALSCALE:GREGORIAN',
+        'METHOD:PUBLISH',
+        'X-WR-CALNAME:NhacViec Pro'
+      ];
+
+      valid.forEach(t => {
+        const start = new Date(t.dueDate);
+        const end = new Date(start.getTime() + 30 * 60000);
+        const prText = t.priority === 'high' ? 'Cao' : t.priority === 'medium' ? 'Trung bình' : 'Thấp';
+        const descParts = [
+          `Danh mục: ${t.category}`,
+          `Ưu tiên: ${prText}`,
+          `Tiến độ: ${t.progress}%`
+        ];
+        if (t.description) descParts.push(`Mô tả: ${t.description}`);
+        if (t.resultNote) descParts.push(`Kết quả: ${t.resultNote}`);
+
+        const remindMin = Math.max(0, Number(t.remindBefore || 0));
+        const rrule = buildRRule(t);
+
+        lines.push('BEGIN:VEVENT');
+        lines.push(`UID:${t.id}@nhacviecpro.local`);
+        lines.push(`DTSTAMP:${nowStamp}`);
+        lines.push(`DTSTART:${formatICSDateUTC(start)}`);
+        lines.push(`DTEND:${formatICSDateUTC(end)}`);
+        lines.push(`SUMMARY:${escapeICSText(t.title)}`);
+        lines.push(`DESCRIPTION:${escapeICSText(descParts.join('\n'))}`);
+        if (rrule) lines.push(rrule);
+        lines.push('BEGIN:VALARM');
+        lines.push(`TRIGGER:-PT${remindMin}M`);
+        lines.push('ACTION:DISPLAY');
+        lines.push(`DESCRIPTION:${escapeICSText('Nhắc việc: ' + t.title)}`);
+        lines.push('END:VALARM');
+        lines.push('END:VEVENT');
+      });
+
+      lines.push('END:VCALENDAR');
+      const content = lines.join('\r\n');
+      const blob = new Blob([content], { type: 'text/calendar;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename || `lich_nhac_viec_${new Date().toISOString().slice(0, 10)}.ics`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('Đã xuất lịch điện thoại (.ics)', `Mở tệp vừa tải để thêm ${valid.length} sự kiện nhắc việc vào Apple/Google Calendar.`, 'success');
+    }
+
+    function exportCSV() {
+      const headers = ['ID', 'Tiêu đề', 'Danh mục', 'Ưu tiên', 'Lặp lại', 'Trạng thái', 'Hạn chót', 'Tiến độ (%)', 'Đánh giá hạn', 'Kết quả thực hiện'];
+      const rows = tasks.map(t => [
+        t.id,
+        t.title,
+        t.category,
+        t.priority === 'high' ? 'Cao' : t.priority === 'medium' ? 'Trung bình' : 'Thấp',
+        t.recurrence && t.recurrence !== 'none' ? recurrenceLabel(t.recurrence) : 'Một lần',
+        t.status === 'done' ? 'Hoàn thành' : isOverdue(t) ? 'Quá hạn' : t.status === 'in_progress' ? 'Đang làm' : 'Chưa làm',
+        formatDateTime(t.dueDate),
+        t.progress,
+        t.status === 'done' ? (isOnTimeDone(t) ? 'Đúng hạn' : 'Trễ hạn') : (isOverdue(t) ? 'Quá hạn' : 'Đang theo dõi'),
+        t.resultNote || ''
+      ]);
+      const csv = '\uFEFF' + [headers, ...rows].map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\n');
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `bao_cao_nhiem_vu_${new Date().toISOString().slice(0, 10)}.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('Xuất file thành công', 'Đã tải xuống báo cáo CSV.', 'success');
+    }
+
+    function exportJSON() {
+      const blob = new Blob([JSON.stringify(tasks, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `nhacviec_backup_${new Date().toISOString().slice(0, 10)}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('Đã sao lưu', 'Tệp dữ liệu JSON đã được tải về.', 'success');
+    }
+
+    function bindEvents() {
+      // Navigation tabs
+      document.querySelectorAll('.nav-item').forEach(btn => {
+        btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+      });
+      document.querySelectorAll('[data-goto]').forEach(btn => {
+        btn.addEventListener('click', () => switchTab(btn.dataset.goto));
+      });
+
+      // Mobile sidebar
+      document.getElementById('mobileMenuBtn').addEventListener('click', () => {
+        document.getElementById('sidebar').classList.remove('-translate-x-full');
+        document.getElementById('sidebarOverlay').classList.remove('hidden');
+      });
+      ['closeSidebarBtn', 'sidebarOverlay'].forEach(id => {
+        document.getElementById(id).addEventListener('click', () => {
+          document.getElementById('sidebar').classList.add('-translate-x-full');
+          document.getElementById('sidebarOverlay').classList.add('hidden');
+        });
+      });
+
+      // Header bells
+      ['headerBellBtn', 'mobileBellBtn'].forEach(id => {
+        document.getElementById(id).addEventListener('click', () => switchTab('reminders'));
+      });
+
+      // Open modal buttons
+      ['openAddModalSidebar', 'openAddModalHeader', 'addTaskFromReminders'].forEach(id => {
+        document.getElementById(id).addEventListener('click', () => openTaskModal());
+      });
+      document.getElementById('closeTaskModal').addEventListener('click', closeTaskModal);
+      document.getElementById('cancelTaskModal').addEventListener('click', closeTaskModal);
+
+      // Sync status & progress in modal
+      const statusIn = document.getElementById('taskStatusInput');
+      const progIn = document.getElementById('taskProgressInput');
+      const progPrev = document.getElementById('progressPreview');
+      progIn.addEventListener('input', () => {
+        progPrev.textContent = `${progIn.value}%`;
+        if (Number(progIn.value) === 100) statusIn.value = 'done';
+        else if (Number(progIn.value) > 0 && statusIn.value === 'todo') statusIn.value = 'in_progress';
+      });
+      statusIn.addEventListener('change', () => {
+        if (statusIn.value === 'done') {
+          progIn.value = 100;
+          progPrev.textContent = '100%';
+        } else if (statusIn.value === 'todo') {
+          progIn.value = 0;
+          progPrev.textContent = '0%';
+        } else if (Number(progIn.value) === 0 || Number(progIn.value) === 100) {
+          progIn.value = 50;
+          progPrev.textContent = '50%';
+        }
+      });
+
+      // Submit task form
+      document.getElementById('taskForm').addEventListener('submit', e => {
+        e.preventDefault();
+        const id = document.getElementById('taskIdInput').value;
+        const status = document.getElementById('taskStatusInput').value;
+        const progress = status === 'done' ? 100 : Number(document.getElementById('taskProgressInput').value);
+
+        const payload = {
+          title: document.getElementById('taskTitleInput').value.trim(),
+          description: document.getElementById('taskDescInput').value.trim(),
+          category: document.getElementById('taskCategoryInput').value,
+          priority: document.getElementById('taskPriorityInput').value,
+          dueDate: document.getElementById('taskDueInput').value,
+          remindBefore: Number(document.getElementById('taskRemindInput').value),
+          recurrence: document.getElementById('taskRecurrenceInput').value,
+          recurrenceEnd: document.getElementById('taskRecurrenceEndInput').value,
+          status,
+          progress,
+          resultNote: document.getElementById('taskResultInput').value.trim()
+        };
+
+        if (id) {
+          const existing = tasks.find(t => t.id === id);
+          if (existing) {
+            const wasDone = existing.status === 'done';
+            Object.assign(existing, payload);
+            if (!wasDone && status === 'done') {
+              existing.completedAt = toLocalDatetimeInput(new Date());
+              const nextTask = spawnNextRecurrence(existing);
+              notifiedIds.delete(id);
+              if (nextTask) {
+                showToast('Đã cập nhật & tạo kỳ mới!', `Kỳ tiếp theo của "${payload.title}" vào ${formatDateTime(nextTask.dueDate)}.`, 'success');
+              } else {
+                showToast('Đã cập nhật', `Lưu thay đổi cho "${payload.title}".`, 'success');
+              }
+            } else {
+              if (status !== 'done') existing.completedAt = null;
+              notifiedIds.delete(id);
+              showToast('Đã cập nhật', `Lưu thay đổi cho "${payload.title}".`, 'success');
+            }
+          }
+        } else {
+          tasks.unshift({
+            id: 't_' + Date.now(),
+            ...payload,
+            completedAt: status === 'done' ? toLocalDatetimeInput(new Date()) : null,
+            createdAt: toLocalDatetimeInput(new Date())
+          });
+          showToast('Đã thêm mới', `Nhiệm vụ "${payload.title}" đã được tạo.`, 'success');
+        }
+        saveState();
+        closeTaskModal();
+        renderAll();
+      });
+
+      // Delete modal
+      document.getElementById('cancelDeleteBtn').addEventListener('click', () => {
+        pendingDeleteId = null;
+        document.getElementById('deleteModal').classList.add('hidden');
+      });
+      document.getElementById('confirmDeleteBtn').addEventListener('click', () => {
+        if (pendingDeleteId) {
+          tasks = tasks.filter(t => t.id !== pendingDeleteId);
+          pendingDeleteId = null;
+          saveState();
+          renderAll();
+          showToast('Đã xóa', 'Nhiệm vụ đã được xóa khỏi danh sách.', 'info');
+        }
+        document.getElementById('deleteModal').classList.add('hidden');
+      });
+
+      // Delegated action clicks
+      document.addEventListener('click', e => {
+        const btn = e.target.closest('[data-action]');
+        if (!btn) return;
+        handleAction(btn.dataset.action, btn.dataset.id);
+      });
+
+      // Filters
+      document.getElementById('taskRecurrenceInput').addEventListener('change', updateRecurrenceEndUI);
+      ['taskSearch', 'filterStatus', 'filterCategory', 'filterPriority', 'filterRecurrence', 'sortTasks'].forEach(id => {
+        document.getElementById(id).addEventListener('input', renderTasks);
+        document.getElementById(id).addEventListener('change', renderTasks);
+      });
+
+      // Global search jumps to tasks tab
+      document.getElementById('globalSearch').addEventListener('input', e => {
+        document.getElementById('taskSearch').value = e.target.value;
+        if (e.target.value.trim() && currentTab !== 'tasks') {
+          switchTab('tasks');
+        } else if (currentTab === 'tasks') {
+          renderTasks();
+        }
+      });
+
+      // View mode toggle
+      document.getElementById('viewListBtn').addEventListener('click', () => {
+        taskViewMode = 'list';
+        document.getElementById('viewListBtn').className = 'px-2.5 py-1 rounded-md text-xs font-medium bg-white shadow-sm text-slate-900';
+        document.getElementById('viewBoardBtn').className = 'px-2.5 py-1 rounded-md text-xs font-medium text-slate-500 hover:text-slate-800';
+        renderTasks();
+        if (window.lucide) lucide.createIcons();
+      });
+      document.getElementById('viewBoardBtn').addEventListener('click', () => {
+        taskViewMode = 'board';
+        document.getElementById('viewBoardBtn').className = 'px-2.5 py-1 rounded-md text-xs font-medium bg-white shadow-sm text-slate-900';
+        document.getElementById('viewListBtn').className = 'px-2.5 py-1 rounded-md text-xs font-medium text-slate-500 hover:text-slate-800';
+        renderTasks();
+        if (window.lucide) lucide.createIcons();
+      });
+
+      // Sound & test reminders
+      document.getElementById('soundToggleBtn').addEventListener('click', () => {
+        soundEnabled = !soundEnabled;
+        saveState();
+        updateSoundUI();
+        if (soundEnabled) playChime();
+      });
+      ['testReminderBtn', 'triggerTestFromReminders'].forEach(id => {
+        document.getElementById(id).addEventListener('click', () => {
+          playChime();
+          showToast('Thử thông báo nhắc việc', 'Hệ thống âm báo và nhắc nhở trên màn hình đang hoạt động tốt!', 'warning');
+        });
+      });
+
+      // Clear sample data modal
+      document.getElementById('openClearAllBtn').addEventListener('click', () => {
+        document.getElementById('clearAllModal').classList.remove('hidden');
+      });
+      document.getElementById('cancelClearAllBtn').addEventListener('click', () => {
+        document.getElementById('clearAllModal').classList.add('hidden');
+      });
+      document.getElementById('confirmClearAllBtn').addEventListener('click', () => {
+        tasks = [];
+        notifiedIds.clear();
+        saveState();
+        document.getElementById('clearAllModal').classList.add('hidden');
+        renderAll();
+        showToast('Đã xóa dữ liệu mẫu', 'Bạn có thể bắt đầu nhập nhiệm vụ riêng ngay bây giờ.', 'info');
+      });
+
+      // Exports & Print
+      ['exportIcsRemindersBtn', 'exportIcsReportsBtn'].forEach(id => {
+        document.getElementById(id).addEventListener('click', () => {
+          const active = tasks.filter(t => t.status !== 'done');
+          exportTasksToICS(active);
+        });
+      });
+      document.getElementById('exportCsvBtn').addEventListener('click', exportCSV);
+      document.getElementById('exportJsonBtn').addEventListener('click', exportJSON);
+      document.getElementById('printReportBtn').addEventListener('click', () => window.print());
+      document.getElementById('importJsonInput').addEventListener('change', e => {
+        const file = e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = ev => {
+          try {
+            const parsed = JSON.parse(ev.target.result);
+            if (Array.isArray(parsed)) {
+              tasks = parsed;
+              saveState();
+              renderAll();
+              showToast('Nhập dữ liệu thành công', `Đã khôi phục ${tasks.length} nhiệm vụ.`, 'success');
+            } else {
+              showToast('Lỗi tệp tin', 'Cấu trúc JSON không hợp lệ.', 'danger');
+            }
+          } catch (err) {
+            showToast('Lỗi đọc tệp', 'Không thể phân tích tệp JSON đã chọn.', 'danger');
+          }
+        };
+        reader.readAsText(file);
+        e.target.value = '';
+      });
+    }
+
+    function init() {
+      loadState();
+      updateSoundUI();
+      const now = new Date();
+      const dateStr = now.toLocaleDateString('vi-VN', { weekday: 'long', day: '2-digit', month: '2-digit', year: 'numeric' });
+      const dateEl = document.getElementById('currentDateLabel');
+      if (dateEl) dateEl.textContent = dateStr.charAt(0).toUpperCase() + dateStr.slice(1);
+
+      bindEvents();
+      renderAll();
+      setInterval(checkReminders, 15000);
+    }
+
+    document.addEventListener('DOMContentLoaded', init);
+  </script>
+</body>
+</html>
